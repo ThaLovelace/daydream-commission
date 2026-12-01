@@ -1,0 +1,1 @@
+// app/(app)/month/page.js
