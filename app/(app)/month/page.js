@@ -22,7 +22,6 @@ export default function MonthPage() {
   const [expandedDates, setExpandedDates] = useState(new Set());
 
   useEffect(() => {
-    // เปิดหน้าเดือนใหม่ทีไร พับรายละเอียดรายวันไว้ก่อนเสมอ กันเลื่อนจอยาวตอนเดือนมีรายการเยอะ
     setExpandedDates(new Set());
   }, [ym]);
 
@@ -62,18 +61,16 @@ export default function MonthPage() {
     return { byDate, byBranch, itemsTotal, bonusEligible, bonusAmount, grandTotal };
   }, [entries]);
 
-  // แตกทุกรายการ (บริการหลัก + รายการเสริมแต่ละอย่าง + อื่นๆ) ให้เป็นแถวเดี่ยว ๆ
-  // เรียงตามวันที่ ให้ตารางที่พิมพ์ออกมาหน้าตาเหมือนสลิปเดิมที่ร้านคุ้นเคย
   const printRows = useMemo(() => {
     const rows = [];
     Object.keys(report.byDate).sort().forEach((date) => {
       report.byDate[date].forEach((e) => {
-        rows.push({ date, name: e.service.name, branch: e.branch.name, amount: e.service.price });
+        rows.push({ date, time: e.startTime || '-', name: e.service.name, branch: e.branch.name, amount: e.service.price });
         e.addons.forEach((a) => {
-          rows.push({ date, name: `** ${a.service.name}`, branch: e.branch.name, amount: a.service.price });
+          rows.push({ date, time: e.startTime || '-', name: `** ${a.service.name}`, branch: e.branch.name, amount: a.service.price });
         });
         if (e.customAmount > 0) {
-          rows.push({ date, name: e.customLabel || 'อื่นๆ', branch: e.branch.name, amount: e.customAmount });
+          rows.push({ date, time: e.startTime || '-', name: e.customLabel || 'อื่นๆ', branch: e.branch.name, amount: e.customAmount });
         }
       });
     });
@@ -85,9 +82,10 @@ export default function MonthPage() {
     Object.keys(report.byDate).sort().forEach((date) => {
       out += `${thaiDate(date)}\n`;
       report.byDate[date].forEach((e, i) => {
+        const timeTxt = e.startTime ? ` เวลา ${e.startTime} น.` : '';
         const addonTxt = e.addons.map((a) => ` + ${a.service.name}`).join('');
         const customTxt = e.customAmount ? ` + ${e.customLabel || 'อื่นๆ'} (${e.customAmount}฿)` : '';
-        out += `  ${i + 1}. ${e.service.name}${addonTxt}${customTxt} (${e.branch.name}) — ${e.commission}฿\n`;
+        out += `  ${i + 1}.${timeTxt} ${e.service.name}${addonTxt}${customTxt} (${e.branch.name}) — ${e.commission}฿\n`;
       });
     });
     out += `${'—'.repeat(28)}\n`;
@@ -267,41 +265,43 @@ export default function MonthPage() {
             }`}>
               {report.bonusEligible
                 ? `ถึงเกณฑ์ 8,000 บาทแล้ว — ได้โบนัสเพิ่ม ${report.bonusAmount.toLocaleString('th-TH')} บาท (15%)`
-                : `ค่าคอมรวมยังไม่ถึง 8,000 บาท (อีก ${(MONTH_BONUS_THRESHOLD - report.itemsTotal).toLocaleString('th-TH')} บาท ถึงเกณฑ์รับโบนัสเพิ่ม 15%)`}
+                : `ค่าคอมรวมยังไม่ถึง 8,000 บาท (อีก ${(MONTH_BONUS_THRESHOLD - report.itemsTotal).toLocaleString('th-TH')} บาท ถึงเกณฑ์)`}
             </div>
 
             <table className="w-full text-[12px] border-collapse">
               <thead>
                 <tr className="bg-primary-dark text-white">
-                  <th className="text-left font-semibold py-2 px-2.5 border border-primary-dark" style={{ width: '18%' }}>วันที่</th>
-                  <th className="text-left font-semibold py-2 px-2.5 border border-primary-dark">โปรแกรม</th>
-                  <th className="text-left font-semibold py-2 px-2.5 border border-primary-dark" style={{ width: '20%' }}>สาขา</th>
-                  <th className="text-right font-semibold py-2 px-2.5 border border-primary-dark" style={{ width: '18%' }}>จำนวนเงิน (บาท)</th>
+                  <th className="text-left font-semibold py-2 px-2 border border-primary-dark" style={{ width: '15%' }}>วันที่</th>
+                  <th className="text-center font-semibold py-2 px-2 border border-primary-dark" style={{ width: '10%' }}>เวลา</th>
+                  <th className="text-left font-semibold py-2 px-2 border border-primary-dark">โปรแกรม</th>
+                  <th className="text-left font-semibold py-2 px-2 border border-primary-dark" style={{ width: '18%' }}>สาขา</th>
+                  <th className="text-right font-semibold py-2 px-2 border border-primary-dark" style={{ width: '15%' }}>จำนวนเงิน (บาท)</th>
                 </tr>
               </thead>
               <tbody>
                 {printRows.map((r, i) => (
                   <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-[#f3f5fa]'}>
-                    <td className="py-1.5 px-2.5 border border-line">{westernDate(r.date)}</td>
-                    <td className="py-1.5 px-2.5 border border-line">{r.name}</td>
-                    <td className="py-1.5 px-2.5 border border-line">{r.branch}</td>
-                    <td className="py-1.5 px-2.5 border border-line text-right tabular-nums">{r.amount.toLocaleString('th-TH')}</td>
+                    <td className="py-1.5 px-2 border border-line">{westernDate(r.date)}</td>
+                    <td className="py-1.5 px-2 border border-line text-center tabular-nums">{r.time}</td>
+                    <td className="py-1.5 px-2 border border-line">{r.name}</td>
+                    <td className="py-1.5 px-2 border border-line">{r.branch}</td>
+                    <td className="py-1.5 px-2 border border-line text-right tabular-nums">{r.amount.toLocaleString('th-TH')}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr>
-                  <td colSpan={3} className="text-right font-bold py-2 px-2.5 border border-line bg-primary-soft">รวมค่าคอม (ตามรายการ)</td>
+                  <td colSpan={4} className="text-right font-bold py-2 px-2.5 border border-line bg-primary-soft">รวมค่าคอม (ตามรายการ)</td>
                   <td className="text-right font-bold py-2 px-2.5 border border-line bg-primary-soft tabular-nums">{report.itemsTotal.toLocaleString('th-TH')}</td>
                 </tr>
                 {report.bonusEligible && (
                   <tr>
-                    <td colSpan={3} className="text-right font-bold py-2 px-2.5 border border-line bg-gold-soft text-gold">โบนัส 15%</td>
+                    <td colSpan={4} className="text-right font-bold py-2 px-2.5 border border-line bg-gold-soft text-gold">โบนัส 15%</td>
                     <td className="text-right font-bold py-2 px-2.5 border border-line bg-gold-soft text-gold tabular-nums">+{report.bonusAmount.toLocaleString('th-TH')}</td>
                   </tr>
                 )}
                 <tr>
-                  <td colSpan={3} className="text-right font-extrabold py-2 px-2.5 border border-line bg-primary text-white">รวมทั้งหมด</td>
+                  <td colSpan={4} className="text-right font-extrabold py-2 px-2.5 border border-line bg-primary text-white">รวมทั้งหมด</td>
                   <td className="text-right font-extrabold py-2 px-2.5 border border-line bg-primary text-white tabular-nums">{report.grandTotal.toLocaleString('th-TH')}</td>
                 </tr>
               </tfoot>
